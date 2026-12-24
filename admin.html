@@ -103,6 +103,7 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
       <button class="tab" data-sec="stock">المخزون</button>
       <button class="tab" data-sec="supply">التوريد</button>
       <button class="tab" data-sec="couriers">المناديب</button>
+      <button class="tab" data-sec="tools">النسخ والسجل</button>
       <div class="spacer"></div>
       <button class="tab" id="logout">خروج</button>
     </div>
@@ -246,6 +247,7 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
         <div class="field" style="margin-bottom:8px"><input id="scan" placeholder="امسح الباركود أو اكتب اسم الصنف…" autocomplete="off" enterkeyhint="search"></div>
         <div class="hint" id="scan-hint">الاسكانر بيشتغل ككيبورد: اضغط في الخانة وامسح.</div>
       </div>
+      <div class="hint" id="stlow" style="margin-bottom:8px"></div>
       <div class="hint" id="stcount" style="margin-bottom:8px"></div>
       <div id="stlist"></div>
     </section>
@@ -279,6 +281,30 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
       </div>
       <div id="clist"></div>
       <div class="sticky"><a class="btn ghost" href="delivery.html" target="_blank" style="flex:1;text-align:center;text-decoration:none">افتح تطبيق المندوب</a></div>
+    </section>
+
+    <section id="sec-tools" hidden>
+      <div class="qadd">
+        <h3>نسخة احتياطية</h3>
+        <div class="hint" id="bk-last" style="margin-bottom:8px"></div>
+        <button class="btn wide" id="bk-now">اعمل نسخة دلوقتي</button>
+        <div class="hint" style="margin-top:8px">فيه نسخة تلقائية كل يوم ٣ الفجر، وبنحفظ آخر ١٤ نسخة في Drive.</div>
+      </div>
+      <div class="hint" style="margin:10px 0 6px">آخر النسخ</div>
+      <div id="bk-list"></div>
+
+      <div class="qadd" style="margin-top:14px">
+        <h3>دمج حسابين بالنقاط</h3>
+        <div class="row">
+          <div class="field" style="flex:1 1 140px;margin-bottom:8px"><label>من رقم</label><input id="mg-from" type="tel" inputmode="numeric" placeholder="01…"></div>
+          <div class="field" style="flex:1 1 140px;margin-bottom:8px"><label>إلى رقم</label><input id="mg-to" type="tel" inputmode="numeric" placeholder="01…"></div>
+        </div>
+        <button class="btn wide" id="mg-go">ادمج النقاط</button>
+        <div class="hint" style="margin-top:8px">بيتنقل الرصيد كله للرقم التاني والرقم الأول بيقف على صفر.</div>
+      </div>
+
+      <div class="hint" style="margin:10px 0 6px">سجل التعديلات</div>
+      <div id="au-list"></div>
     </section>
   </div>
 </div>
@@ -570,6 +596,7 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
         '<option value="">غير مسند</option>' +
         (window.COURIERS || []).filter(function (c) { return c.active !== false; }).map(function (c) { return '<option' + (c.name === o.courier ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") +
         '</select></span></div>' +
+        (o.history ? '<details><summary>سجل الحالات</summary><div class="hint" style="white-space:pre-line;margin-top:6px">' + esc(o.history) + "</div></details>" : "") +
         '<details><summary>تغيير الحالة</summary><div style="margin-top:8px"><select data-status="' + esc(o.no) + '">' +
         STATUSES.map(function (s) { return "<option" + (s === o.status ? " selected" : "") + ">" + s + "</option>"; }).join("") +
         "</select></div></details>" +
@@ -1155,6 +1182,7 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
       $("#sec-stock").hidden = sec !== "stock";
       $("#sec-couriers").hidden = sec !== "couriers";
       $("#sec-supply").hidden = sec !== "supply";
+      $("#sec-tools").hidden = sec !== "tools";
       if (sec === "orders") loadOrders();
       else if (sec === "stock") loadStock();
       else if (sec === "couriers") loadCouriers();
@@ -1163,6 +1191,7 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
       else if (sec === "points") loadPointsTab();
       else if (sec === "settings") { loadWalletSettings(); loadDelivery(); }
       else if (sec === "banners") loadBanners();
+      else if (sec === "tools") loadTools();
       else if (sec === "push") $("#ps-state").textContent = "";
       else loadProducts();
     });
@@ -1178,6 +1207,13 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
       return String(x.name).toLowerCase().indexOf(f) >= 0 || String(x.barcode || "").toLowerCase() === f || String(x.id).toLowerCase() === f;
     });
     $("#stcount").textContent = list.length + " صنف من " + STOCK.length;
+    var low = (window.STOCKLOW || []);
+    var lb = document.getElementById("stlow");
+    if (lb) {
+      lb.innerHTML = low.length
+        ? '<b style="color:#B26A00">⚠ ' + ar(low.length) + ' صنف خلص أو قرب يخلص:</b> ' + low.slice(0, 8).map(function (x) { return esc(x.name) + " (" + ar(x.stock) + ")"; }).join(" · ")
+        : "كل الأصناف مخزونها تمام.";
+    }
     $("#stlist").innerHTML = list.map(function (x) {
       var low = x.stock <= 0 ? " style=\"color:#B3261E\"" : (x.stock <= 5 ? " style=\"color:#B26A00\"" : "");
       return '<div class="card" data-id="' + esc(x.id) + '">' +
@@ -1197,6 +1233,7 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
     $("#stlist").innerHTML = '<div class="hint">بجيب المخزون…</div>';
     MounaAPI.stock(TOKEN).then(function (r) {
       STOCK = (r && r.items) || [];
+      window.STOCKLOW = (r && r.low) || [];
       renderStock();
     }).catch(function () { $("#stlist").innerHTML = '<div class="bad">مش قادر أقرا المخزون.</div>'; });
   }
@@ -1437,6 +1474,44 @@ summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700;padding:
   if (CFG.brand && CFG.brand.sub && $("#bsub")) $("#bsub").textContent = CFG.brand.sub;
   document.title = ((CFG.brand && CFG.brand.name) || "المتجر") + ((CFG.brand && CFG.brand.sub) ? " " + CFG.brand.sub : "") + " — لوحة الإدارة";
   fillImgSelect();
+
+  /* ---------- النسخ والسجل ---------- */
+  function loadTools() {
+    MounaAPI.backups(TOKEN).then(function (r) {
+      if (!r || !r.ok) return;
+      $("#bk-last").textContent = r.last ? "آخر نسخة: " + r.last : "لسه مفيش نسخ — اعمل واحدة دلوقتي.";
+      $("#bk-list").innerHTML = (r.items || []).map(function (b) {
+        return '<div class="row" style="align-items:center;justify-content:space-between;gap:8px"><a href="' + esc(b.url) + '" target="_blank" rel="noopener" style="font-weight:700;font-size:12.5px">' + esc(b.name) + '</a><span class="hint">' + esc(b.at) + "</span></div>";
+      }).join("") || '<div class="hint">مفيش نسخ محفوظة.</div>';
+    }).catch(function () {});
+    MounaAPI.audit(TOKEN).then(function (r) {
+      var rows = (r && r.rows) || [];
+      $("#au-list").innerHTML = rows.length ? rows.map(function (a) {
+        return '<div class="row" style="align-items:flex-start;gap:8px"><div style="flex:1"><b style="font-size:12.5px">' + esc(a.action) + '</b><div class="hint">' + esc(a.detail) + "</div></div><span class=\"hint\" style=\"white-space:nowrap\">" + esc(String(a.at).slice(5, 16)) + "</span></div>";
+      }).join("") : '<div class="hint">مفيش تعديلات مسجلة.</div>';
+    }).catch(function () {});
+  }
+  $("#bk-now").addEventListener("click", function () {
+    var b = this; b.disabled = true; b.textContent = "بيعمل نسخة…";
+    MounaAPI.backup(TOKEN).then(function (r) {
+      b.disabled = false; b.textContent = "اعمل نسخة دلوقتي";
+      if (!r || !r.ok) { msg("النسخة ماعملتش — جرّب تاني", "bad"); return; }
+      msg("النسخة اتعملت ✓ " + (r.name || "")); loadTools();
+    }).catch(function () { b.disabled = false; b.textContent = "اعمل نسخة دلوقتي"; msg("النسخة ماعملتش", "bad"); });
+  });
+  $("#mg-go").addEventListener("click", function () {
+    var from = $("#mg-from").value.trim(), to = $("#mg-to").value.trim();
+    if (!from || !to) { msg("اكتب الرقمين", "bad"); return; }
+    if (!confirm("تدمج نقاط " + from + " في " + to + "؟")) return;
+    var b = this; b.disabled = true;
+    MounaAPI.mergePoints(TOKEN, from, to).then(function (r) {
+      b.disabled = false;
+      if (!r || !r.ok) { msg("الدمج ماعملش (" + ((r && r.error) || "?") + ")", "bad"); return; }
+      msg("اتدمجوا — الرصيد بقى " + r.balance + " نقطة");
+      $("#mg-from").value = ""; $("#mg-to").value = ""; loadTools();
+    }).catch(function () { b.disabled = false; msg("الدمج ماعملش", "bad"); });
+  });
+
   (function restore() {
     var saved = localStorage.getItem("mouna_admin");
     if (!saved) return showGate();

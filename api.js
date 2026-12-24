@@ -158,6 +158,10 @@ window.MounaAPI = (function () {
     assign: function (token, no, courier) {
       return post({ type: "assign", token: token, no: no, courier: courier || "" }, 2000);
     },
+    audit: function (token) { return jsonp("audit", { token: token }, 12000); },
+    backups: function (token) { return jsonp("backups", { token: token }, 12000); },
+    backup: function (token) { return post({ type: "backup", token: token }, 3000); },
+    mergePoints: function (token, from, to) { return post({ type: "merge", token: token, from: from, to: to }, 2500); },
     courierStatus: function (pin, no, status, courier, collected) {
       var d = { type: "status", pin: pin, no: no, status: status };
       if (courier) d.courier = courier;
