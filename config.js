@@ -20,7 +20,7 @@ window.MOUNA_CONFIG = {
     deliveryFee: 25
   },
   // رابط الخلفية (Google Apps Script Web App). سايبه فاضي = الموقع هيشتغل بالبيانات المدمجة
-  api: { url: "https://script.google.com/macros/s/AKfycbxrEKKDzl6WgB8iXpb4pIWkk8b2TVBx-5Yft62I0rWS9Ps9AVNFA_Yz9JnsC0r8n4r7/exec" },
+  api: { url: "https://script.google.com/macros/s/AKfycbwted1GU42NuDsZHh-grrnLQtky6-xfKQ2K9en-LQk96XqU8kByHWl3SS7itK4naT84ww/exec" },
   // لوحة الإدارة: كلمة السر بتتحقق عند السيرفر (Apps Script) — مفيش أي سر متخزن في الملف ده.
   // لتغيير كلمة السر: غيّر ADMIN_HASH جوه سكربت الشيت.
   admin: {}
