@@ -709,7 +709,19 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
       .map((id) => ({ p: P(id), q: cart[id] }))
       .filter((x) => x.p && x.q > 0);
   const count = () => items().reduce((s, x) => s + x.q, 0);
-  const subtotal = () => items().reduce((s, x) => s + x.p.price * x.q, 0);
+  /* عرض ١+١: العميل بيدفع على نص الكمية (تقريب لفوق) */
+  const chargeQty = (p, q) => (p && p.bogo ? Math.ceil(q / 2) : q);
+  const lineTotal = (p, q) => Math.round((Number(p && p.price) || 0) * chargeQty(p, q));
+  const bogoSaved = (p, q) => Math.round((Number(p && p.price) || 0) * (q - chargeQty(p, q)));
+  const subtotal = () => items().reduce((s, x) => s + lineTotal(x.p, x.q), 0);
+  /* جمع عربي صحيح: ١ / ٢ / ٣-١٠ / ١١+ */
+  const plural = (n, one, two, few, many) => {
+    const v = Number(n) || 0;
+    if (v === 1) return one;
+    if (v === 2) return two;
+    if (v >= 3 && v <= 10) return few.replace("{n}", ar(v));
+    return many.replace("{n}", ar(v));
+  };
   const fee = () => (subtotal() >= BRAND.freeDeliveryOver || subtotal() === 0 ? 0 : BRAND.deliveryFee);
   let WELCOME = { checked: false, eligible: false, discount: 50, min: 300 };
   const welcomeAmt = () => (WELCOME.eligible ? WELCOME.discount : 0);
@@ -753,7 +765,19 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
   }
 
   function add(id, q) {
-    cart[id] = (cart[id] || 0) + (q || 1);
+    const pr = P(id);
+    const max = pr ? (Number(pr.stock) || 0) : 0;
+    const cur = cart[id] || 0;
+    const want = cur + (q || 1);
+    if (pr && max <= 0) { toast("الصنف ده خلص دلوقتي"); return; }
+    if (pr && want > max) {
+      cart[id] = max;
+      saveCart();
+      syncBadges();
+      toast(`المتاح ${ar(max)} بس — حجزنالك ${ar(max)}`);
+      return;
+    }
+    cart[id] = want;
     saveCart();
     syncBadges();
     toast("اتضاف للسلة ✓");
@@ -924,14 +948,38 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
       <div id="home-body">${homeBody()}</div>`;
   }
 
+  const normAr = (v) => String(v == null ? "" : v).toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  /* كلمات بنقولها في مصر ومش مكتوبة في اسم المنتج */
+  const SEARCH_SYN = {
+    "لبن": ["حليب", "لبن", "رايب", "البان"],
+    "حليب": ["لبن", "حليب"],
+    "جبنه": ["جبن"], "جبن": ["جبنه"],
+    "زبادي": ["زبادي", "روب"], "روب": ["زبادي"],
+    "عيش": ["خبز"], "خبز": ["عيش"],
+    "بيض": ["بيض"], "بيضه": ["بيض"],
+    "مكرونه": ["مكرونه", "معكرونه", "اسباجتي"],
+    "رز": ["ارز"], "ارز": ["رز"],
+    "ميه": ["مياه"], "مياه": ["ميه", "مياه"],
+    "مسحوق": ["مسحوق", "غسيل", "برسيل"],
+    "صابون": ["صابون", "سائل"],
+    "شاي": ["شاي", "تلي"],
+    "زيت": ["زيت", "زيوت"]
+  };
   function searchResults(q) {
-    const t = q.trim();
-    const hits = PRODUCTS.filter(
-      (p) => (p.name || "").includes(t) || (p.weight || "").includes(t) || (CAT(p.cat) && CAT(p.cat).name.includes(t))
-    );
+    const t = String(q || "").trim();
+    const nq = normAr(t);
+    const terms = [nq].concat(SEARCH_SYN[nq] || []).map(normAr).filter(Boolean);
+    const hits = PRODUCTS.filter((p) => {
+      const hay = normAr([p.name, p.weight, (p.desc || []).join(" "), (CAT(p.cat) || {}).name || ""].join(" "));
+      return terms.some((w) => w && hay.indexOf(w) >= 0);
+    });
     if (!hits.length)
       return `<div class="empty"><div class="ic">${ICON.search}</div><h2>مفيش نتايج</h2><p>جرّب كلمة تانية زي «زيت» أو «ألبان»</p></div>`;
-    return `<div class="srch-head">${ar(hits.length)} نتيجة لـ «${t}»</div><div class="grid">${hits.map(card).join("")}</div><div style="height:20px"></div>`;
+    return `<div class="srch-head">${plural(hits.length, "نتيجة واحدة", "نتيجتان", "{n} نتائج", "{n} نتيجة")} لـ «${esc(t)}»</div><div class="grid">${hits.map(card).join("")}</div><div style="height:20px"></div>`;
   }
 
   /* ---------- categories list ---------- */
@@ -1017,7 +1065,7 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
           <b id="qty">${ar(cart[p.id] || 1)}</b>
           <button data-act="qdec" data-id="${p.id}" aria-label="أقل">−</button>
         </div>
-        <button class="btn" data-act="addq" data-id="${p.id}">أضف للسلة · ${ar((cart[p.id] || 1) * p.price)} ج.م</button>
+        <button class="btn" data-act="addq" data-id="${p.id}" data-qty="${cart[p.id] || 1}">أضف للسلة · ${ar(lineTotal(p, cart[p.id] || 1))} ج.م</button>
       </div>`;
   }
 
@@ -1034,10 +1082,11 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
           <a class="btn" href="#/" style="display:inline-flex;width:auto;padding-inline:26px">اتسوّق دلوقتي</a>
         </div>`;
     const s = subtotal();
+    const bogoSave = it.reduce((t, x) => t + bogoSaved(x.p, x.q), 0);
     const left = Math.max(0, BRAND.freeDeliveryOver - s);
     const p = Math.min(100, (s / BRAND.freeDeliveryOver) * 100);
     return `
-      ${topbar("السلة", `${ar(count())} منتج`)}
+      ${topbar("السلة", plural(count(), "منتج واحد", "منتجان", "{n} منتجات", "{n} منتج"))}
       <div class="cart-list">
         ${it
           .map(
@@ -1046,9 +1095,9 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
             <div class="ci-img"><img src="${imgOf(pr)}" alt="${pr.name}"></div>
             <div class="ci-main">
               <h3>${pr.name}</h3>
-              <div class="card-sub">${pr.weight}${pr.offer ? ` · <b style="color:var(--green)">${esc(pr.offer)}</b>` : ""}</div>
+              <div class="card-sub">${pr.weight}${pr.bogo && q >= 2 ? ` · <b style="color:var(--green)">١+١ — بتدفع على ${ar(chargeQty(pr, q))} من ${ar(q)}</b>` : pr.offer ? ` · <b style="color:var(--green)">${esc(pr.offer)}</b>` : ""}</div>
               <div class="ci-bottom">
-                <span class="ci-price">${ar(pr.price * q)} ج.م</span>
+                <span class="ci-price">${ar(lineTotal(pr, q))} ج.م</span>
                 <div class="step" style="padding:3px;gap:8px">
                   <button data-act="inc" data-id="${pr.id}" aria-label="أكتر">+</button>
                   <b>${ar(q)}</b>
@@ -1069,6 +1118,7 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
       </div>
       <div class="sum">
         <div class="sum-row"><span>المجموع الفرعي</span><span>${ar(s)} ج.م</span></div>
+        ${bogoSave > 0 ? `<div class="sum-row"><span>توفير عرض ١+١</span><span style="color:var(--green);font-weight:800">− ${ar(bogoSave)} ج.م</span></div>` : ""}
         <div class="sum-row"><span>التوصيل</span><span class="${fee() ? "" : "free"}">${fee() ? ar(fee()) + " ج.م" : "مجاني"}</span></div>
         <div class="sum-row total"><span>الإجمالي</span><span>${ar(s + fee())} ج.م</span></div>
       </div>
@@ -1320,15 +1370,23 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
     return `
       ${topbar("حسابي")}
       <div style="padding:6px 16px 0">
+        <div style="display:flex;align-items:center;gap:10px;margin:12px 0 2px">
+          <div style="width:42px;height:42px;border-radius:14px;background:var(--mint);display:grid;place-items:center;flex:0 0 auto;color:var(--green)">${ICON.pin}</div>
+          <div style="flex:1;min-width:0">
+            <b style="display:block;font-size:15px">${esc(ME.name || "أهلاً بيك")}</b>
+            <small style="color:var(--muted);font-weight:600">${ME.phone ? esc(ME.phone) : "لسه مسجلتش رقمك — أول أوردر هيسجله"}</small>
+          </div>
+          ${orders.length ? `<a href="#/track/${esc(orders[0].no)}" style="font-size:11px;font-weight:800;color:var(--green);background:var(--mint);padding:6px 11px;border-radius:99px;white-space:nowrap">تتبع آخر أوردر</a>` : ""}
+        </div>
         <div class="pts-card" style="margin:10px 0">
           <div class="pts-top"><div><div class="pts-lbl">نقاطي</div><div class="pts-bal">${ar((MY.points && MY.points.balance) || 0)} <span>نقطة</span></div></div>
           <a class="pts-val" href="#/points">التفاصيل</a></div>
         </div>
-        <div class="sec-head" style="padding:0;margin:14px 0 8px"><div><h2>طلباتي</h2></div></div>
+        <div class="sec-head" style="padding:0;margin:14px 0 8px"><div><h2>طلباتي</h2></div>${orders.length ? `<span class="count">${plural(orders.length, "أوردر واحد", "أوردرين", "{n} أوردرات", "{n} أوردر")}</span>` : ""}</div>
         ${orders.length ? orders.map((o) => `<a class="me-order" href="#/track/${esc(o.no)}">
             <div class="mo"><b>${esc(o.no)}</b><small>${ar(o.total)} ج.م · ${esc(String(o.at).slice(0, 10))}</small></div>
             <span class="ms">${esc(STATUS_AR[o.status] || o.status)}</span></a>`).join("")
-          : `<div class="hint" style="padding:0 2px 6px">لسه مفيش طلبات على الجهاز ده. أول أوردر تعمله هيظهر هنا مع حالة التوصيل.</div>`}
+          : `<div class="card" style="padding:16px;text-align:center"><b>لسه مفيش طلبات على الجهاز ده</b><div class="hint" style="margin-top:6px;line-height:1.7">أول أوردر تعمله هيظهر هنا مع حالة التوصيل، وهتاخد عليه نقاط.</div><a class="btn" href="#/" style="display:inline-flex;width:auto;padding-inline:22px;margin-top:10px">اتسوّق دلوقتي</a></div>`}
         <div class="sec-head" style="padding:0;margin:14px 0 8px"><div><h2>عناويني</h2></div><a href="#" data-act="addr">إدارة</a></div>
         ${BOOK.list.length ? BOOK.list.map((a) => `<div class="addr-row ${a.id === BOOK.active ? "on" : ""}"><div class="ai">${ICON.pin}</div><div class="am"><b>${esc(a.label || "عنوان")}</b><small>${esc(a.addr || "")}</small></div></div>`).join("") : `<div class="hint">مفيش عناوين محفوظة.</div>`}
       </div>
@@ -1647,7 +1705,7 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
       const mp = maxPct(ps);
       return `<a class="catcard" href="#/category/${c.id}">
         <div class="cc-img"><img src="${img}" alt="${esc(c.name)}" loading="lazy">${mp ? `<span class="cc-disc">-${ar(mp)}٪</span>` : ""}</div>
-        <b>${esc(c.name)}</b><small>${ar(ps.length)} منتج</small></a>`;
+        <b>${esc(c.name)}</b><small>${plural(ps.length, "منتج واحد", "منتجان", "{n} منتجات", "{n} منتج")}</small></a>`;
     }).join("")}</div>`;
   }
 
@@ -1761,10 +1819,13 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
     }
     if (act === "qinc" || act === "qdec") {
       const cur = parseInt(document.getElementById("qty").textContent.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)), 10) || 1;
-      const nq = Math.max(1, cur + (act === "qinc" ? 1 : -1));
+      const pr = P(id);
+      const max = pr ? (Number(pr.stock) || 0) : 0;
+      let nq = Math.max(1, cur + (act === "qinc" ? 1 : -1));
+      if (max > 0 && nq > max) { nq = max; toast(`المتاح ${ar(max)} بس`); }
       document.getElementById("qty").textContent = ar(nq);
       const btn = document.querySelector('[data-act="addq"]');
-      btn.innerHTML = `أضف للسلة · ${ar(nq * P(id).price)} ج.م`;
+      btn.innerHTML = `أضف للسلة · ${ar(lineTotal(pr, nq))} ج.م`;
       btn.dataset.qty = nq;
       return;
     }
@@ -1773,6 +1834,9 @@ const AREAS = ["المحلة الكبرى", "سمنود"];
       return;
     }
     if (act === "inc") {
+      const pr = P(id);
+      const max = pr ? (Number(pr.stock) || 0) : 0;
+      if (max > 0 && (cart[id] || 0) >= max) { toast(`المتاح ${ar(max)} بس`); return; }
       setQ(id, (cart[id] || 0) + 1);
       render();
       return;
