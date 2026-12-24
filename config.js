@@ -16,7 +16,7 @@ window.MOUNA_CONFIG = {
     // رقم المتجر — سايبه فاضي لحد ما يبقى في رقم منفصل للمتجر (الأزرار بتختفي لوحده)
     whatsapp: "",
     phone: "",
-    freeDeliveryOver: 300,
+    freeDeliveryOver: 500,
     deliveryFee: 25
   },
   // رابط الخلفية (Google Apps Script Web App). سايبه فاضي = الموقع هيشتغل بالبيانات المدمجة
