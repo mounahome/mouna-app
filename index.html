@@ -12,7 +12,7 @@
 <script>
   window.OneSignalDeferred = window.OneSignalDeferred || [];
   OneSignalDeferred.push(function (OneSignal) {
-    OneSignal.init({ appId: "2bc68965-c656-4382-866f-0e44d35b8451", serviceWorkerPath: "OneSignalSDKWorker.js", promptOptions: { slidedown: { enabled: false } } })
+    OneSignal.init({ appId: "c9b62060-a8bc-44eb-935e-96481d23e92d", serviceWorkerPath: "OneSignalSDKWorker.js", promptOptions: { slidedown: { enabled: false } } })
       .then(function () {
         try {
           OneSignal.User.PushSubscription.addEventListener("change", function (e) { window.__osSub = (e && e.current && e.current.id) || ""; });
