@@ -12,7 +12,7 @@
 <script>
   window.OneSignalDeferred = window.OneSignalDeferred || [];
   OneSignalDeferred.push(function (OneSignal) {
-    OneSignal.init({ appId: "c9b62060-a8bc-44eb-935e-96481d23e92d", serviceWorkerPath: "OneSignalSDKWorker.js", promptOptions: { slidedown: { enabled: false } } })
+    OneSignal.init({ appId: "c9b62060-a8bc-44eb-935e-96481d23e92d", serviceWorkerPath: "OneSignalSDKWorker.js", serviceWorkerParam: { scope: "/mouna-app/onesignal/" }, promptOptions: { slidedown: { enabled: false } } })
       .then(function () {
         try {
           OneSignal.User.PushSubscription.addEventListener("change", function (e) { window.__osSub = (e && e.current && e.current.id) || ""; });
